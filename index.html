@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Truco da Família</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Truco">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#12323a">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--mesa:#12323a;--mesa2:#1b4650;--linha:#3d6a74;--papel:#fbf6ea;--tinta:#1c2326;--verm:#b3261e;--ouro:#f2b84b;--claro:#e9f1f0;--suave:#abc4c6}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--mesa);color:var(--claro);font:17px/1.4 -apple-system,system-ui,sans-serif;min-height:100vh;min-height:100dvh;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#app{max-width:480px;margin:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1}
+p{color:var(--suave)}
+label,.rot{font-weight:600;display:block;margin-bottom:6px}
+input{width:100%;font:600 22px/1 inherit;font-size:22px;padding:14px;border-radius:10px;border:2px solid var(--linha);background:var(--mesa2);color:var(--claro);text-transform:uppercase;user-select:text;-webkit-user-select:text}
+button{font:600 17px/1.2 -apple-system,system-ui,sans-serif;min-height:48px;padding:10px 14px;border-radius:10px;border:2px solid var(--linha);background:var(--mesa2);color:var(--claro);cursor:pointer}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+button.on,button.pri{background:var(--ouro);border-color:var(--ouro);color:var(--tinta)}
+button.liso{background:none;border-color:transparent;color:var(--suave);min-height:44px}
+.lin{display:flex;gap:10px}.lin>*{flex:1}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.placar{display:flex;gap:18px}
+.placar b{display:block;font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+.placar span,.conf span{font-size:14px;color:var(--suave)}
+.conf{text-align:right}.conf b{display:block;font-size:19px}
+.aviso{background:var(--ouro);color:var(--tinta);border-radius:10px;padding:10px 14px;font-weight:600}
+.vira{display:flex;align-items:center;gap:14px}.vira .carta{width:64px;flex:none}
+.vira strong{font-size:20px;display:block}
+.mao{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.carta{aspect-ratio:5/7;border-radius:10px;border:0;padding:0;background:var(--papel);color:var(--tinta);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;line-height:1;position:relative;width:100%;min-height:0}
+.carta .r{font-size:38px}.carta .n{font-size:34px;margin-top:4px}
+.carta.v{color:var(--verm)}
+.vira .carta .r{font-size:25px}.vira .carta .n{font-size:23px;margin-top:2px}
+.carta.m{box-shadow:0 0 0 4px var(--ouro)}
+.carta em{position:absolute;bottom:7px;font:600 12px/1 -apple-system,system-ui,sans-serif;color:var(--tinta)}
+.carta.costa{background:repeating-linear-gradient(45deg,#8f2a22 0 7px,#a5362c 7px 14px);border:5px solid var(--papel)}
+.carta.foi{opacity:.35}
+.mesa{position:fixed;inset:0;background:var(--mesa);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 20px);z-index:5}
+.mesa .carta{width:min(78vw,48vh);border-radius:22px}
+.mesa .carta .r{font-size:min(34vw,21vh)}.mesa .carta .n{font-size:min(30vw,18vh)}
+.mesa .carta em{font-size:20px;bottom:18px}
+.mesa .lin{width:100%;max-width:440px}
+.bloco{border-top:1px solid var(--linha);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.passo{display:flex;align-items:center;justify-content:space-between}
+.passo div{display:flex;align-items:center;gap:12px}.passo b{min-width:34px;text-align:center;font-size:20px}.passo button{width:48px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* ---------- regras (sem tela) ---------- */
+const RANKS=['4','5','6','7','Q','J','K','A','2','3'], NAIPES=['♦','♠','♥','♣'];
+const APELIDO={'♣':'zap','♥':'copas','♠':'espadilha','♦':'pica-fumo'};
+const PALAVRAS=['Pinhão','Capivara','Araucária','Bonde','Quentão','Geada','Barreado','Serra','Viola','Cuia','Fogueira','Sanfona','Milho','Coruja','Trem','Farofa','Chaleira','Vento','Laranja','Violeta','Tucano','Pipoca','Lagoa','Moinho'];
+const limpa=s=>s.normalize('NFD').replace(/[^a-z0-9]/gi,'').toUpperCase();
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);return(h^h>>>16)>>>0}
+function sorteio(s){let a=hash(s+'|a'),b=hash(s+'|b'),c=hash(s+'|c'),d=1;
+  const f=()=>{const t=(a+b+d|0)>>>0;d=d+1|0;a=b^b>>>9;b=c+(c<<3)|0;c=c<<21|c>>>11;c=c+t|0;return t/4294967296};
+  for(let i=0;i<15;i++)f();return f}
+function distribui(cod,jogo,mao,n){
+  const d=[];for(const r of RANKS)for(const s of NAIPES)d.push({r,s});
+  const f=sorteio([cod,jogo,mao,n].join('|'));
+  for(let i=39;i>0;i--){const j=Math.floor(f()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+  const maos=[];for(let p=0;p<n;p++)maos.push(d.slice(p*3,p*3+3));
+  return{maos,vira:d[n*3]}}
+const manilha=v=>RANKS[(RANKS.indexOf(v.r)+1)%10];
+function tipoMao(p){const a=p[0]===11,b=p[1]===11;
+  return a&&b?{t:'escuro',v:1}:a||b?{t:'onze',v:3,time:a?0:1}:{t:'normal',v:1}}
+const PROX={1:3,3:6,6:9,9:12}, NOME={3:'Truco',6:'Seis',9:'Nove',12:'Doze'};
+function conferencia(s){const h=hash([s.cod,s.n,s.jogo,s.mao,...s.pts].join('|'));
+  return PALAVRAS[h%PALAVRAS.length]+' '+(10+(h>>>8)%90)}
+
+/* ---------- estado ---------- */
+const CH='truco-familia-1';
+let S=null, offline=false, ajuste=false, form={cod:'',n:4,lugar:0};
+try{S=JSON.parse(localStorage.getItem(CH))}catch(e){}
+const salva=()=>{try{localStorage.setItem(CH,JSON.stringify(S))}catch(e){}};
+function novaMao(){Object.assign(S,{valor:tipoMao(S.pts).v,pede:0,jogadas:[],aberta:false,parceiro:false,mesa:null,vira:false})}
+function foto(){S.hist.push({jogo:S.jogo,mao:S.mao,pts:[...S.pts],vit:[...S.vit]});if(S.hist.length>30)S.hist.shift()}
+function fim(time,p){foto();if(time!==null){S.pts[time]=Math.min(12,S.pts[time]+p);if(S.pts[time]===12)S.vit[time]++}S.mao++;novaMao()}
+const eu=()=>S.lugar%2;
+
+const A={
+  n:v=>{form.n=+v;if(form.lugar>=form.n)form.lugar=0},
+  lugar:v=>{form.lugar=+v},
+  entrar(){const c=limpa(form.cod);if(!c){document.getElementById('cod').focus();return}
+    S={cod:c,n:form.n,lugar:form.lugar,jogo:1,mao:1,pts:[0,0],vit:[0,0],hist:[]};novaMao();acorda()},
+  abrir(){S.aberta=!S.aberta;if(!S.aberta)S.parceiro=false},
+  jogar(i){S.jogadas.push(+i);S.mesa={i:+i,coberta:false};S.parceiro=false},
+  cobrir(){S.mesa.coberta=!S.mesa.coberta},
+  cancelar(){S.jogadas.pop();S.mesa=null},
+  recolher(){S.mesa=null;S.aberta=false},
+  abrirVira(){S.vira=true},
+  pedir(){S.pede=PROX[S.valor]},
+  aceitar(){S.valor=S.pede;S.pede=0},
+  engano(){S.pede=0;S.parceiro=false},
+  correu:t=>fim(1-t,tipoMao(S.pts).t==='onze'?1:S.valor),
+  ganhou:t=>fim(+t,S.valor),
+  empate:()=>fim(null,0),
+  parceiro(){S.parceiro=!S.parceiro},
+  desfazer(){const h=S.hist.pop();if(h){Object.assign(S,h);novaMao()}},
+  revanche(){foto();S.jogo++;S.mao=1;S.pts=[0,0];novaMao()},
+  ajuste(){ajuste=!ajuste},
+  passo(v){const[k,d]=v.split(',');const x=+d;
+    if(k==='jogo')S.jogo=Math.max(1,S.jogo+x);else if(k==='mao')S.mao=Math.max(1,S.mao+x);
+    else S.pts[+k]=Math.min(11,Math.max(0,S.pts[+k]+x));novaMao()},
+  sair(){if(S.sair){S=null;ajuste=false;try{localStorage.removeItem(CH)}catch(e){}}else S.sair=true}
+};
+
+/* ---------- tela ---------- */
+const b=(a,txt,c='',v='')=>`<button data-a="${a}" data-v="${v}" class="${c}">${txt}</button>`;
+function carta(c,man,o={}){
+  const tag=o.a?'button':'div',at=o.a?`data-a="${o.a}" data-v="${o.v}"`:'';
+  if(o.costa)return`<${tag} ${at} class="carta costa ${o.cl||''}" aria-label="Carta fechada"></${tag}>`;
+  const m=c.r===man;
+  return`<${tag} ${at} class="carta ${'♥♦'.includes(c.s)?'v':''} ${m?'m':''} ${o.cl||''}"><span class="r">${c.r}</span><span class="n">${c.s}\uFE0E</span>${m?`<em>${APELIDO[c.s]}</em>`:''}</${tag}>`}
+
+function telaInicio(){return`
+<h1>Truco da Família</h1>
+<p>Paulista, sem internet. Todos digitam o mesmo código, escolhem o mesmo número de jogadores e um lugar diferente.</p>
+<div><label for="cod">Código da partida</label><input id="cod" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="NATAL" value="${limpa(form.cod)}"></div>
+<div><span class="rot">Jogadores</span><div class="lin">${[2,4].map(n=>b('n',n,form.n===n?'on':'',n)).join('')}</div></div>
+<div><span class="rot">Seu lugar na mesa</span><div class="lin">${[...Array(form.n).keys()].map(i=>b('lugar',i+1,form.lugar===i?'on':'',i)).join('')}</div></div>
+${form.n===4?'<p>Duplas: 1 e 3 contra 2 e 4. Sentem nessa ordem em volta da mesa.</p>':''}
+${b('entrar','Começar','pri')}
+<p id="off">${avisoOff()}</p>`}
+const avisoOff=()=>offline?'Pronto para jogar sem internet.':'Ainda não está salvo para uso offline. Abra pelo link publicado, com internet.';
+
+function telaJogo(){
+  const d=distribui(S.cod,S.jogo,S.mao,S.n),t=tipoMao(S.pts),fechado=t.t==='escuro'&&!S.vira,man=fechado?null:manilha(d.vira),m=eu(),e=1-m,minha=d.maos[S.lugar];
+  const esc=t.t==='escuro',comeca=(S.mao-1+S.jogo-1)%S.n;
+  const topo=`<div class="topo"><div class="placar"><div><span>Nós</span><b>${S.pts[m]}</b></div><div><span>Eles</span><b>${S.pts[e]}</b></div></div>
+  <div class="conf"><span>Mão ${S.mao}, confira:</span><b>${conferencia(S)}</b></div></div>`;
+  if(Math.max(...S.pts)===12)return topo+`<h1>${S.pts[m]===12?'Vocês ganharam!':'Eles ganharam.'}</h1>
+  <p>Partidas vencidas: nós ${S.vit[m]}, eles ${S.vit[e]}.</p>${b('revanche','Próxima partida','pri')}${b('desfazer','Desfazer última mão','liso')}`;
+  let h=topo;
+  if(esc)h+='<div class="aviso">11 a 11: mão no escuro. Ninguém olha as cartas, e o vira só abre depois da primeira rodada.</div>';
+  if(t.t==='onze')h+=`<div class="aviso">Mão de 11 ${t.time===m?'nossa':'deles'}: vale 3, sem truco. ${t.time===m?(S.n===4?'Vejam as cartas e decidam se jogam.':'Veja as cartas e decida se joga.'):'Eles decidem se jogam.'}</div>`;
+  h+=`<div class="vira">${carta(d.vira,null,{costa:fechado})}<div><strong>${fechado?'Vira fechado':'Manilha: '+man}</strong><span>${comeca===S.lugar?'Você começa':'Começa o lugar '+(comeca+1)}. Você é o ${S.lugar+1}.</span></div></div>`;
+  h+=`<div class="mao">${minha.map((c,i)=>S.jogadas.includes(i)?carta(c,man,{cl:'foi',costa:!S.aberta&&!esc}):esc?carta(c,man,{costa:1,a:'jogar',v:i}):S.aberta?carta(c,man,{a:'jogar',v:i}):carta(c,man,{costa:1,a:'abrir',v:''})).join('')}</div>`;
+  h+=esc?(fechado&&S.jogadas.length?b('abrirVira','Acabou a primeira rodada: abrir o vira','pri'):'<p>Toque numa carta para jogar às cegas.</p>'):b('abrir',S.aberta?'Esconder minhas cartas':'Ver minhas cartas',S.aberta?'':'pri');
+  const podeVer=S.n===4&&!esc&&(S.pede||S.valor>1&&t.t==='normal'||t.t==='onze'&&t.time===m);
+  if(podeVer){h+=b('parceiro',S.parceiro?'Esconder cartas do parceiro':'Ver cartas do parceiro');
+    if(S.parceiro)h+=`<div><p style="margin-bottom:8px">Mão completa do parceiro, inclusive o que ele já jogou:</p><div class="mao">${d.maos[(S.lugar+2)%4].map(c=>carta(c,man)).join('')}</div></div>`}
+  if(S.pede){h+=`<div class="bloco"><span class="rot">${NOME[S.pede]} pedido. E aí?</span>${b('aceitar','Aceitaram, vale '+S.pede,'pri')}<div class="lin">${b('correu','Nós corremos','',m)}${b('correu','Eles correram','',e)}</div>${b('engano','Ninguém pediu, voltar','liso')}</div>`}
+  else{
+    if(t.t==='normal'&&PROX[S.valor])h+=b('pedir',`Pediram ${NOME[PROX[S.valor]].toLowerCase()}`);
+    if(t.t==='onze')h+=b('correu',t.time===m?'Nós corremos (1 ponto para eles)':'Eles correram (1 ponto para nós)','',t.time);
+    h+=`<div class="bloco"><span class="rot">Fim da mão${esc?'':', valendo '+S.valor}. Quem levou?</span><div class="lin">${b('ganhou','Nós','',m)}${b('ganhou','Eles','',e)}${b('empate','Empatou')}</div></div>`}
+  h+=`<div class="lin">${S.hist.length?b('desfazer','Desfazer mão','liso'):''}${b('ajuste',ajuste?'Fechar ajustes':'Ajustar','liso')}</div>`;
+  if(ajuste){const p=(n,k,v)=>`<div class="passo"><span>${n}</span><div>${b('passo','−','',k+',-1')}<b>${v}</b>${b('passo','+','',k+',1')}</div></div>`;
+    h+=`<div class="bloco"><p>Se a conferência no alto ficou diferente em algum celular, acerte aqui. Código ${S.cod}, ${S.n} jogadores.</p>${p('Partida','jogo',S.jogo)}${p('Mão','mao',S.mao)}${p('Nossos pontos',m,S.pts[m])}${p('Pontos deles',e,S.pts[e])}${b('sair',S.sair?'Toque de novo para sair':'Sair da partida')}</div>`}
+  if(S.mesa){const c=minha[S.mesa.i],pos=S.jogadas.length;
+    h+=`<div class="mesa">${carta(c,man,{costa:S.mesa.coberta})}<p>Ponha o celular na mesa.</p><div class="lin">${esc?'':b('cancelar','Voltar atrás')}${!esc&&pos>1?b('cobrir',S.mesa.coberta?'Mostrar':'Cobrir'):''}${b('recolher','Recolher','pri')}</div></div>`}
+  return h}
+function mostra(){document.getElementById('app').innerHTML=S?telaJogo():telaInicio()}
+document.addEventListener('input',ev=>{if(ev.target.id==='cod')form.cod=ev.target.value});
+document.addEventListener('click',ev=>{const x=ev.target.closest('[data-a]');if(!x)return;
+  const a=x.dataset.a;if(S&&a!=='sair')S.sair=false;
+  const antes=S&&S.mao;A[a](x.dataset.v);if(a==='entrar'&&!S)return;salva();mostra();
+  if(S&&(S.mao!==antes))scrollTo(0,0)});
+async function acorda(){try{await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S)acorda()});
+mostra();if(S)acorda();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+    offline=true;const o=document.getElementById('off');if(o)o.textContent=avisoOff()}).catch(()=>{})}
+</script>
+</body>
+</html>
