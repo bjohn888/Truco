@@ -1,8 +1,10 @@
-const CACHE = 'truco-v1';
+const CACHE = 'truco-v2';
 const ARQUIVOS = ['./', 'index.html', 'icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(ARQUIVOS.map(a => new Request(a, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -13,13 +15,19 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Responde pelo que está salvo; se houver internet, atualiza para a próxima abertura.
+// Com internet, abre a versão mais nova. Sem internet (ou lenta), abre a que está salva.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async c => {
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
     const salvo = await c.match(e.request, { ignoreSearch: true });
-    const rede = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; });
-    if (salvo) { e.waitUntil(rede.catch(() => {})); return salvo; }
-    return rede;
-  }));
+    const rede = fetch(e.request.url, { cache: 'no-cache' }).then(r => {
+      if (r.ok) c.put(e.request, r.clone());
+      return r.ok || !salvo ? r : salvo;
+    });
+    if (!salvo) return rede;
+    e.waitUntil(rede.catch(() => {}));
+    const espera = new Promise(ok => setTimeout(() => ok(salvo), 2500));
+    return Promise.race([rede.catch(() => salvo), espera]);
+  })());
 });
